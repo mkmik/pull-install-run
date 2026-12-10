@@ -35,6 +35,7 @@ The top half shows build output and `pir`'s own events: what was pulled, build s
 | `Tab` or click | Switch which half has focus (its name on the line turns yellow) |
 | `z` | Make the focused half fill the screen, and back |
 | `PgUp` `PgDn` `↑` `↓` `Home` `End`, mouse wheel | Scroll the focused half (10,000 lines kept) |
+| `Ctrl-L` | Redraw the whole screen (also done when the window changes size) |
 | `q` | Quit |
 | `Ctrl-C` | Quit with exit code 130. Press it again to kill everything without waiting. |
 

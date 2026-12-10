@@ -63,6 +63,11 @@ title = "Scroll with the mouse wheel"
 status = "done"
 note = "Needed once drag-split captured the mouse, since the terminal no longer scrolls"
 
+[[feature]]
+id = "redraw"
+title = "Repaint the whole screen on window resize and on Ctrl-L"
+status = "done"
+
 [[needs]]
 on = "/deps/ratatui"
 why = "Layout, divider, status bar, raw mode, key and mouse events"

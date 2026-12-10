@@ -114,6 +114,8 @@ enum Ev {
     Key(event::KeyEvent),
     Mouse(MouseEvent),
     Signal,
+    /// The window changed size: repaint everything.
+    Resized,
 }
 
 struct Pull {
@@ -246,6 +248,8 @@ struct App {
     split: f32,
     dragging: bool,
     area: Rect,
+    /// Wipe the screen before the next draw (Ctrl-L, window resize).
+    clear: bool,
 }
 
 impl App {
@@ -491,6 +495,9 @@ impl App {
         let scroll = |app: &mut Self, f: &dyn Fn(usize) -> usize| app.scroll(f);
         match key.code {
             KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => self.quit(130),
+            KeyCode::Char('l') if key.modifiers.contains(KeyModifiers::CONTROL) => {
+                self.clear = true;
+            }
             KeyCode::Char('q') => self.quit(0),
             KeyCode::Char('p') if !self.pulling => self.start_pull(),
             KeyCode::Char('b') => self.maybe_build(true),
@@ -564,6 +571,7 @@ impl App {
             Ev::Key(k) => self.on_key(k),
             Ev::Mouse(m) => self.on_mouse(m),
             Ev::Signal => self.quit(130),
+            Ev::Resized => self.clear = true,
         }
     }
 
@@ -765,6 +773,7 @@ fn main() {
         split: 0.5,
         dragging: false,
         area: Rect::default(),
+        clear: false,
     };
     if app.solo() {
         app.focus = BUILD;
@@ -788,6 +797,11 @@ fn main() {
                     }
                     Ok(Event::Mouse(m)) => {
                         if tx.send(Ev::Mouse(m)).is_err() {
+                            break;
+                        }
+                    }
+                    Ok(Event::Resize(..)) => {
+                        if tx.send(Ev::Resized).is_err() {
                             break;
                         }
                     }
@@ -823,6 +837,9 @@ fn restore_terminal() {
 fn run_loop(app: &mut App, rx: &Receiver<Ev>, mut term: Option<&mut DefaultTerminal>) {
     loop {
         if let Some(t) = term.as_deref_mut() {
+            if std::mem::take(&mut app.clear) {
+                let _ = t.clear();
+            }
             if let Ok(size) = t.size() {
                 app.sync_sizes(Rect::new(0, 0, size.width, size.height));
             }
@@ -917,6 +934,7 @@ mod tests {
             split: 0.5,
             dragging: false,
             area: Rect::default(),
+            clear: false,
         };
         // 42 rows: 40 for panes, 1 divider, 1 status bar.
         app.sync_sizes(Rect::new(0, 0, 80, 42));
@@ -940,5 +958,13 @@ mod tests {
         // A click in a pane focuses it.
         app.on_mouse(mouse(MouseEventKind::Down(MouseButton::Left), 0));
         assert_eq!(app.focus, BUILD);
+        // Ctrl-L and a window resize both ask for a full repaint.
+        app.on_key(event::KeyEvent::new(
+            KeyCode::Char('l'),
+            KeyModifiers::CONTROL,
+        ));
+        assert!(std::mem::take(&mut app.clear));
+        app.handle(Ev::Resized);
+        assert!(app.clear);
     }
 }
